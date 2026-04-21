@@ -3,7 +3,7 @@ from datetime import datetime
 
 from .state import ProjectState
 from ..core.llm import structured_completion
-from ..core.schemas import IdeaRefinement, DecisionOutput, ArchitectProposal, CriticReview
+from ..core.schemas import IdeaRefinement, DecisionOutput, ArchitectProposal, CriticReview, FullStackStrategy
 from ..tools.tech_radar import tech_radar
 
 logger = logging.getLogger(__name__)
@@ -110,21 +110,49 @@ Be concise but thorough."""
     return new_state
 
 async def architect_propose(state: ProjectState) -> ProjectState:
-    logger.info("Architect: Proposing system architecture (revision=%d)", state.get("revision_count", 0))
+    revision = state.get("revision_count", 0)
+    logger.info("Architect: Proposing system architecture (revision=%d)", revision)
     tech_context = state.get("tech_landscape", "No tech landscape available.")
+
+    critic_feedbacks = state.get("critic_feedbacks", [])
+    previous_proposals = state.get("architecture_proposals", [])
 
     context = f"""Refined Idea: {state.get('refined_idea')}
 Target Audience: {state.get('target_audience')}
 Key Risks: {state.get('key_risks', [])}
 Previous Decisions: {[d.get('final_decision') for d in state.get('decisions', [])]}"""
 
+    revision_history = ""
+    if critic_feedbacks:
+        history_parts = []
+        for i, (proposal, feedback) in enumerate(zip(previous_proposals, critic_feedbacks), 1):
+            history_parts.append(f"""--- Revision {i} ---
+Your proposal overview: {proposal.get('overview', 'N/A')}
+Tech stack: {proposal.get('tech_stack', {})}
+
+Critic score: {feedback.get('overall_score')}/10
+Critic issues:
+{chr(10).join(f"  - {issue}" for issue in feedback.get('issues', []))}
+Critic suggestions:
+{chr(10).join(f"  - {s}" for s in feedback.get('suggestions', []))}""")
+        revision_history = "\n\nPREVIOUS REVISION HISTORY (you MUST address all issues listed below):\n" + "\n\n".join(history_parts)
+
+    is_revision = revision > 0
+    instruction = (
+        f"You are revising your architecture for the {revision + 1}{'st' if revision == 0 else 'nd' if revision == 1 else 'rd' if revision == 2 else 'th'} time. "
+        "You MUST directly and explicitly address every issue and suggestion from the critic's previous reviews. "
+        "Do not repeat the same approach — make concrete, meaningful changes."
+        if is_revision else
+        "Propose a clean, production-grade architecture for the MVP."
+    )
+
     prompt = f"""You are Ellory's Architect Agent. Use the most current technology information available.
 {tech_context}
 
 Project Context:
-{context}
+{context}{revision_history}
 
-Propose a clean, production-grade architecture for the MVP. Be specific about versions and modern best practices."""
+{instruction} Be specific about versions and modern best practices."""
 
     proposal: ArchitectProposal = await structured_completion(
         prompt=prompt,
@@ -134,7 +162,7 @@ Propose a clean, production-grade architecture for the MVP. Be specific about ve
     logger.info("Architect: Proposal complete — components=%d overview=%r", len(proposal.components), proposal.overview[:80])
 
     new_state = {**state}
-    new_state["architecture_proposals"] = state.get("architecture_proposals", []) + [proposal.model_dump()]
+    new_state["architecture_proposals"] = state.get("architecture_proposals", []) + [{**proposal.model_dump(), "timestamp": datetime.utcnow()}]
     new_state["revision_count"] = state.get("revision_count", 0) + 1
     new_state["status"] = "architecture_proposed"
     return new_state
@@ -179,7 +207,41 @@ async def critic_review(state: ProjectState) -> ProjectState:
     logger.info(f"Critic finished → Approved: {final_approved} | Score: {review.overall_score}/10 | Issues: {len(review.issues)}")
 
     new_state = {**state}
-    new_state["critic_feedbacks"] = state.get("critic_feedbacks", []) + [review.model_dump()]
+    new_state["critic_feedbacks"] = state.get("critic_feedbacks", []) + [{**review.model_dump(), "timestamp": datetime.utcnow()}]
     new_state["architecture_approved"] = final_approved
     new_state["status"] = "critic_reviewed"
+    return new_state
+
+async def full_stack_strategy_node(state: ProjectState) -> ProjectState:
+    """Decides the optimal full-stack architecture (frontend + backend + DB)"""
+    logger.info("🏗️ Full Stack Strategy: Deciding overall architecture...")
+
+    context = f"""Refined Idea: {state.get('refined_idea')}
+Target Audience: {state.get('target_audience')}
+Key Risks: {state.get('key_risks', [])}
+Suggested Improvements: {state.get('suggested_improvements', [])}"""
+
+    prompt = f"""You are Ellory's Full Stack Strategy Agent.
+
+Project Context:
+{context}
+
+Recommend the best overall full-stack architecture for the MVP.
+You are free to choose any reasonable combination:
+- Frontend: Next.js, React Native + Expo, Vue/Nuxt, etc.
+- Backend: Next.js API routes, dedicated FastAPI/Python, ASP.NET, Supabase/Firebase BaaS, Node.js/Express, etc.
+- Database: PostgreSQL, Supabase Postgres, MongoDB, etc.
+
+Be pragmatic. Consider development velocity, scalability, maintenance, team familiarity (assume Python/JS expertise unless specified), offline needs, real-time requirements, and cost."""
+
+    strategy: FullStackStrategy = await structured_completion(
+        prompt=prompt,
+        response_model=FullStackStrategy,
+    )
+
+    new_state = {**state}
+    new_state["full_stack_strategy"] = {**strategy.model_dump(), "timestamp": datetime.utcnow()}
+    new_state["status"] = "full_stack_strategy_decided"
+
+    logger.info("Full stack chosen → Frontend: %s | Backend: %s", strategy.frontend, strategy.backend)
     return new_state

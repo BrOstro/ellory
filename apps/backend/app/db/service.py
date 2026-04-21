@@ -1,11 +1,11 @@
 from sqlalchemy.future import select
 
-from .models import Project, Decision, ArchitectureProposal, CriticReview
+from .models import Project, Decision, ArchitectureProposal, CriticReview, FullStackStrategy
 from ..graph.state import ProjectState
 
 
-async def save_project_run(db, thread_id: str, state: ProjectState):
-    """Save or update the full project run"""
+async def save_project_run(db, thread_id: str, state: ProjectState) -> int:
+    """Save or update the full project run. Returns the project ID."""
     # Get or create project
     result = await db.execute(select(Project).where(Project.thread_id == thread_id))
     project = result.scalar_one_or_none()
@@ -45,6 +45,7 @@ async def save_project_run(db, thread_id: str, state: ProjectState):
             components=arch.get("components"),
             data_model_summary=arch.get("data_model_summary"),
             scalability_notes=arch.get("scalability_notes"),
+            timestamp=arch.get("timestamp"),
         )
         db.add(proposal)
 
@@ -56,7 +57,24 @@ async def save_project_run(db, thread_id: str, state: ProjectState):
             issues=critic.get("issues", []),
             suggestions=critic.get("suggestions", []),
             overall_score=critic.get("overall_score"),
+            timestamp=critic.get("timestamp"),
         )
         db.add(review)
 
+    # Save full stack strategy
+    strategy = state.get("full_stack_strategy")
+    if strategy:
+        db.add(FullStackStrategy(
+            project_id=project.id,
+            frontend=strategy.get("frontend"),
+            backend=strategy.get("backend"),
+            database=strategy.get("database"),
+            reasoning=strategy.get("reasoning"),
+            key_advantages=strategy.get("key_advantages"),
+            potential_drawbacks=strategy.get("potential_drawbacks"),
+            recommended_for_this_project=strategy.get("recommended_for_this_project"),
+            timestamp=strategy.get("timestamp"),
+        ))
+
     await db.commit()
+    return project.id

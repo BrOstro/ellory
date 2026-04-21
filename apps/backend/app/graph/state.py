@@ -11,7 +11,9 @@ class ProjectState(TypedDict):
     decisions: List[dict]
     architecture_proposals: List[dict]
     critic_feedbacks: List[dict]
-    architecture_approved: bool        # ← new
+    architecture_approved: bool
     status: str
     timestamp: datetime
     revision_count: int
+    tech_landscape: Optional[str]
+    full_stack_strategy: Optional[dict]

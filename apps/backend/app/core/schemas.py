@@ -35,3 +35,13 @@ class CriticReview(BaseModel):
     issues: List[str] = Field(default_factory=list, description="Flaws, risks, or improvements needed")
     suggestions: List[str] = Field(default_factory=list, description="Specific recommendations")
     overall_score: int = Field(..., description="1-10 score", ge=1, le=10)
+
+class FullStackStrategy(BaseModel):
+    """High-level full-stack architecture decision"""
+    frontend: str = Field(..., description="Frontend choice (Next.js, React Native + Expo, etc.)")
+    backend: str = Field(..., description="Backend strategy (Next.js API routes, FastAPI, ASP.NET, Supabase/Firebase BaaS, etc.)")
+    database: str = Field(..., description="Database choice")
+    reasoning: str = Field(..., description="Why this full-stack combination is optimal")
+    key_advantages: List[str]
+    potential_drawbacks: List[str]
+    recommended_for_this_project: str = Field(..., description="Why this fits the idea, audience, and risks")

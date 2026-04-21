@@ -19,6 +19,7 @@ class Project(Base):
     decisions = relationship("Decision", back_populates="project", cascade="all, delete-orphan")
     architecture_proposals = relationship("ArchitectureProposal", back_populates="project", cascade="all, delete-orphan")
     critic_reviews = relationship("CriticReview", back_populates="project", cascade="all, delete-orphan")
+    full_stack_strategies = relationship("FullStackStrategy", back_populates="project", cascade="all, delete-orphan")
 
 
 class Decision(Base):
@@ -65,3 +66,20 @@ class CriticReview(Base):
     timestamp = Column(DateTime, default=datetime.utcnow)
 
     project = relationship("Project", back_populates="critic_reviews")
+
+
+class FullStackStrategy(Base):
+    __tablename__ = "full_stack_strategies"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    frontend = Column(Text)
+    backend = Column(Text)
+    database = Column(Text)
+    reasoning = Column(Text)
+    key_advantages = Column(JSON)
+    potential_drawbacks = Column(JSON)
+    recommended_for_this_project = Column(Text)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+
+    project = relationship("Project", back_populates="full_stack_strategies")

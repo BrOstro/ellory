@@ -1,159 +1,166 @@
-# Turborepo starter
+# Ellory
 
-This Turborepo starter is maintained by the Turborepo core team.
+An autonomous AI engineering organization that takes a raw product idea and produces architecture decisions, technology choices, and iterative design critique — all powered by a multi-agent LangGraph pipeline.
 
-## Using this example
+Submit an idea. Ellory's agents debate it, decide on a full-stack strategy, propose an architecture, and run the critic/architect loop until the design is approved or max revisions are reached.
 
-Run the following command:
+> Real teams don't just talk. They leave artifacts.
 
-```sh
-npx create-turbo@latest
+---
+
+## How it works
+
+```
+Tech Radar → CEO → Full Stack Strategy → Decision Engine → Architect ⇄ Critic
 ```
 
-## What's inside?
+| Agent | Role |
+|---|---|
+| **Tech Radar** | Fetches the current technology landscape to ground all agents in up-to-date versions |
+| **CEO** | Refines the raw idea into a scoped product brief with target audience and key risks |
+| **Full Stack Strategy** | Picks the optimal frontend / backend / database combination for the project |
+| **Decision Engine** | Makes the single most important remaining architectural decision |
+| **Architect** | Proposes a production-grade system architecture |
+| **Critic** | Brutally reviews the proposal (score ≥ 9 required to approve); sends issues back to Architect if rejected |
 
-This Turborepo includes the following packages/apps:
+The Architect/Critic loop runs up to 3 revisions. On each pass the Architect receives the full history of prior proposals and critic feedback, forcing concrete changes rather than repeated output.
 
-### Apps and Packages
+All artifacts — decisions, architecture proposals, critic reviews, and the full stack strategy — are persisted to PostgreSQL and surfaced in the timeline UI.
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+---
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+## Monorepo structure
 
-### Utilities
+This is a [Turborepo](https://turbo.build) monorepo managed with [pnpm workspaces](https://pnpm.io/workspaces).
 
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+```
+ellory/
+├── apps/
+│   ├── frontend/        # Next.js 16 app — project list and timeline UI (port 3000)
+│   ├── backend/         # FastAPI + LangGraph agent pipeline (port 8000)
+│   └── docs/            # Next.js docs app (port 3001)
+├── packages/            # Shared ESLint config, TypeScript config, UI components
+├── turbo.json
+└── docker-compose.yml   # PostgreSQL + pgAdmin
 ```
 
-Without global `turbo`, use your package manager:
+---
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm dlx turbo build
-pnpm exec turbo build
+## Prerequisites
+
+- **Node.js** ≥ 18 and **pnpm** 9
+- **Python** ≥ 3.14 and [uv](https://docs.astral.sh/uv/)
+- **Docker** (for PostgreSQL)
+- An LLM API key — OpenAI by default, but any [LiteLLM-compatible](https://docs.litellm.ai/docs/providers) provider works
+
+---
+
+## Getting started
+
+### 1. Start the database
+
+```bash
+docker compose up -d
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Starts PostgreSQL on port `5432` and pgAdmin at [http://localhost:8080](http://localhost:8080).
+pgAdmin login: `admin@ellory.local` / `admin`.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+### 2. Configure environment variables
 
-```sh
-turbo build --filter=docs
+Create `apps/backend/.env`:
+
+```env
+DATABASE_URL=postgresql://postgres:password@localhost:5432/ellory
+
+# Model — defaults to gpt-4o-mini. Any LiteLLM-compatible provider works:
+# ELLORY_MODEL=gpt-4o
+# ELLORY_MODEL=anthropic/claude-sonnet-4-6
+# ELLORY_MODEL=groq/llama-3.3-70b-versatile
+ELLORY_MODEL=gpt-4o-mini
+
+# API key for whichever provider you chose
+OPENAI_API_KEY=sk-...
 ```
 
-Without global `turbo`:
+### 3. Run database migrations
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+```bash
+cd apps/backend
+uv run alembic upgrade head
 ```
 
-### Develop
+### 4. Install frontend dependencies
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
+```bash
+pnpm install
 ```
 
-Without global `turbo`, use your package manager:
+### 5. Start everything
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
+From the repo root, start the frontend (and docs) via Turborepo:
+
+```bash
+pnpm dev
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Start the backend separately:
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
+```bash
+cd apps/backend
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Without global `turbo`:
+Open [http://localhost:3000](http://localhost:3000) and describe an idea to kick off the pipeline.
 
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
+---
+
+## Scripts
+
+All commands run from the **repo root** via Turborepo unless noted.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Starts all JS apps in watch mode (frontend :3000, docs :3001) |
+| `pnpm build` | Builds all apps |
+| `pnpm lint` | Lints all apps |
+| `pnpm check-types` | Type-checks all apps |
+| `pnpm format` | Formats all `*.ts`, `*.tsx`, and `*.md` files with Prettier |
+
+**Backend** — run from `apps/backend`:
+
+| Command | What it does |
+|---|---|
+| `uv run uvicorn app.main:app --reload --port 8000` | Start the API server with hot reload |
+| `uv run alembic upgrade head` | Apply all pending migrations |
+| `uv run alembic revision --autogenerate -m "description"` | Generate a new migration from model changes |
+| `uv run alembic downgrade -1` | Roll back the last migration |
+
+---
+
+## API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/generate` | Submit an idea and run the full agent pipeline |
+| `GET` | `/projects` | List all projects |
+| `GET` | `/projects/{id}` | Get a project with its full timeline |
+
+`POST /generate` body:
+```json
+{ "idea": "An app that helps roommates split bills fairly" }
 ```
 
-### Remote Caching
+The call is synchronous and takes 30–90 seconds depending on the model and number of critic revisions. On completion it returns a `project_id` for direct navigation to the timeline.
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+---
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+## Tech stack
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 16, React 19, Tailwind CSS v4, shadcn/ui |
+| Backend | FastAPI, LangGraph, LiteLLM, SQLAlchemy (async), Alembic |
+| Database | PostgreSQL 18 |
+| Monorepo | Turborepo, pnpm workspaces |
+| LLM routing | LiteLLM — supports OpenAI, Anthropic, Groq, Gemini, and more |
