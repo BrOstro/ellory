@@ -1,0 +1,10 @@
+{
+  "name": "ellory-backend",
+  "private": true,
+  "scripts": {
+    "dev": "uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "start": "uv run uvicorn app.main:app --host 0.0.0.0 --port 8000",
+    "build": "echo 'Python backend - no build step needed'",
+    "lint": "uv run ruff check ."
+  }
+}
