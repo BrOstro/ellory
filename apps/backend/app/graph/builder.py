@@ -1,7 +1,7 @@
 import logging
 
 from langgraph.graph import StateGraph, START, END
-from .nodes import ceo_refine_idea, make_structured_decision, architect_propose, critic_review
+from .nodes import ceo_refine_idea, make_structured_decision, architect_propose, critic_review, tech_radar_node
 from .state import ProjectState
 from .checkpointer import get_checkpointer
 
@@ -17,12 +17,10 @@ def critic_router(state: ProjectState) -> str:
 	revision_count = state.get("revision_count", 0)
 
 	if approved:
-		logger.info("✅ Architecture approved by Critic after review")
+		logger.info("Architecture approved by Critic after review")
 		return END
-	elif revision_count < 2:
-		logger.info(f"⚠️ Critic found issues (revision {revision_count + 1}/2) — sending back to Architect")
-		new_state = {**state}
-		new_state["revision_count"] = revision_count + 1
+	elif revision_count < 3:
+		logger.info(f"⚠️ Critic found issues (revision {revision_count}/2) — sending back to Architect")
 		return "architect_propose"
 	else:
 		logger.info("⚠️ Max revisions reached — forcing end with current architecture")
@@ -30,21 +28,25 @@ def critic_router(state: ProjectState) -> str:
 
 
 async def build_ellory_graph():
+	"""Build the full Ellory graph with Tech Radar"""
 	workflow = StateGraph(ProjectState)
 
-	# Nodes
+	# Tech Radar runs first to provide fresh tech data
+	workflow.add_node("tech_radar", tech_radar_node)
+
 	workflow.add_node("ceo_refine", ceo_refine_idea)
 	workflow.add_node("decision_engine", make_structured_decision)
 	workflow.add_node("architect_propose", architect_propose)
 	workflow.add_node("critic_review", critic_review)
 
 	# Edges
-	workflow.add_edge(START, "ceo_refine")
+	workflow.add_edge(START, "tech_radar")
+	workflow.add_edge("tech_radar", "ceo_refine")
 	workflow.add_edge("ceo_refine", "decision_engine")
 	workflow.add_edge("decision_engine", "architect_propose")
 	workflow.add_edge("architect_propose", "critic_review")
 
-	# Conditional loop
+	# Conditional routing for critic loop (max 2 revisions)
 	workflow.add_conditional_edges(
 		"critic_review",
 		critic_router,

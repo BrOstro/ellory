@@ -7,9 +7,11 @@ class ProjectState(TypedDict):
     target_audience: Optional[str]
     key_risks: Optional[List[str]]
     suggested_improvements: Optional[List[str]]
+    scope_recommendation: Optional[str]
     decisions: List[dict]
-    architecture_proposal: Optional[dict]      # ← new
-    critic_feedback: Optional[dict]            # ← new
+    architecture_proposals: List[dict]
+    critic_feedbacks: List[dict]
     architecture_approved: bool        # ← new
     status: str
     timestamp: datetime
+    revision_count: int

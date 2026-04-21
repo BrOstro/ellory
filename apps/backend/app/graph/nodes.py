@@ -4,8 +4,26 @@ from datetime import datetime
 from .state import ProjectState
 from ..core.llm import structured_completion
 from ..core.schemas import IdeaRefinement, DecisionOutput, ArchitectProposal, CriticReview
+from ..tools.tech_radar import tech_radar
 
 logger = logging.getLogger(__name__)
+
+async def tech_radar_node(state: ProjectState) -> ProjectState:
+    """Runs at the start of every project to provide up-to-date tech information"""
+    logger.info("Tech Radar: Fetching latest technology landscape...")
+
+    try:
+        landscape = await tech_radar.get_latest_landscape()
+        logger.info("Tech Radar baseline loaded")
+    except Exception as e:
+        logger.warning(f"Tech Radar failed: {e}")
+        landscape = "Current Tech Landscape: Unable to fetch latest versions at this time. Use best knowledge available."
+
+    new_state = {**state}
+    new_state["tech_landscape"] = landscape
+    new_state["status"] = "tech_radar_complete"
+
+    return new_state
 
 async def ceo_refine_idea(state: ProjectState) -> ProjectState:
     """CEO Agent: Refines the raw user idea with structured output"""
@@ -80,29 +98,33 @@ Be concise but thorough."""
         "final_decision": decision.final_decision,
         "reasoning": decision.reasoning,
         "follow_ups": decision.follow_ups,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.utcnow(),
     }
 
     logger.info("Decision Engine: Decided — Q=%r → %r", decision.question[:60], decision.final_decision[:60])
 
     new_state = {**state}
-    new_state.setdefault("decisions", []).append(decision_record)
+    new_state["decisions"] = state.get("decisions", []) + [decision_record]
     new_state["status"] = "decision_made"
 
     return new_state
 
 async def architect_propose(state: ProjectState) -> ProjectState:
-    logger.info("Architect: Proposing system architecture (revision=%d)", len(state.get("decisions", [])))
+    logger.info("Architect: Proposing system architecture (revision=%d)", state.get("revision_count", 0))
+    tech_context = state.get("tech_landscape", "No tech landscape available.")
 
     context = f"""Refined Idea: {state.get('refined_idea')}
 Target Audience: {state.get('target_audience')}
 Key Risks: {state.get('key_risks', [])}
 Previous Decisions: {[d.get('final_decision') for d in state.get('decisions', [])]}"""
 
-    prompt = f"""You are Ellory's Architect Agent.
+    prompt = f"""You are Ellory's Architect Agent. Use the most current technology information available.
+{tech_context}
+
+Project Context:
 {context}
 
-Propose a clean, production-grade architecture for the MVP."""
+Propose a clean, production-grade architecture for the MVP. Be specific about versions and modern best practices."""
 
     proposal: ArchitectProposal = await structured_completion(
         prompt=prompt,
@@ -112,7 +134,8 @@ Propose a clean, production-grade architecture for the MVP."""
     logger.info("Architect: Proposal complete — components=%d overview=%r", len(proposal.components), proposal.overview[:80])
 
     new_state = {**state}
-    new_state["architecture_proposal"] = proposal.model_dump()
+    new_state["architecture_proposals"] = state.get("architecture_proposals", []) + [proposal.model_dump()]
+    new_state["revision_count"] = state.get("revision_count", 0) + 1
     new_state["status"] = "architecture_proposed"
     return new_state
 
@@ -120,7 +143,8 @@ Propose a clean, production-grade architecture for the MVP."""
 async def critic_review(state: ProjectState) -> ProjectState:
     logger.info("Critic: Reviewing architecture proposal")
 
-    proposal = state.get("architecture_proposal", {})
+    proposals = state.get("architecture_proposals", [])
+    proposal = proposals[-1] if proposals else {}
     previous_decisions = [d.get("final_decision") for d in state.get("decisions", [])]
 
     prompt = f"""You are Ellory's Critic Agent — a senior staff engineer who is extremely skeptical and focused on shipping high-quality production systems with minimal risk.
@@ -155,7 +179,7 @@ async def critic_review(state: ProjectState) -> ProjectState:
     logger.info(f"Critic finished → Approved: {final_approved} | Score: {review.overall_score}/10 | Issues: {len(review.issues)}")
 
     new_state = {**state}
-    new_state["critic_feedback"] = review.model_dump()
+    new_state["critic_feedbacks"] = state.get("critic_feedbacks", []) + [review.model_dump()]
     new_state["architecture_approved"] = final_approved
     new_state["status"] = "critic_reviewed"
     return new_state
