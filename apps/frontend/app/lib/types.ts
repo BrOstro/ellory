@@ -53,7 +53,33 @@ export type FullStackStrategyItem = {
   timestamp: string;
 };
 
-export type TimelineItem = DecisionItem | ArchitectureItem | CriticReviewItem | FullStackStrategyItem;
+export type ImplementationPhase = {
+  name: string;
+  goal: string;
+  file_count: number;
+};
+
+export type ImplementationPlanItem = {
+  type: "implementation_plan";
+  id: number;
+  phases: ImplementationPhase[] | null;
+  total_files_estimate: number | null;
+  setup_instructions: string | null;
+  next_steps: string[] | null;
+  timestamp: string;
+};
+
+export type CodeReviewItem = {
+  type: "code_review";
+  id: number;
+  approved: boolean;
+  issues: string[] | null;
+  suggestions: string[] | null;
+  overall_score: number | null;
+  timestamp: string;
+};
+
+export type TimelineItem = DecisionItem | ArchitectureItem | CriticReviewItem | FullStackStrategyItem | ImplementationPlanItem | CodeReviewItem;
 
 export type ProjectDetail = {
   id: number;
@@ -64,5 +90,6 @@ export type ProjectDetail = {
   status: string;
   created_at: string;
   updated_at: string;
+  code_file_count: number | null;
   timeline: TimelineItem[];
 };

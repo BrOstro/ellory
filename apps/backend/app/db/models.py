@@ -20,6 +20,9 @@ class Project(Base):
     architecture_proposals = relationship("ArchitectureProposal", back_populates="project", cascade="all, delete-orphan")
     critic_reviews = relationship("CriticReview", back_populates="project", cascade="all, delete-orphan")
     full_stack_strategies = relationship("FullStackStrategy", back_populates="project", cascade="all, delete-orphan")
+    implementation_plans = relationship("ImplementationPlan", back_populates="project", cascade="all, delete-orphan")
+    code_generations = relationship("CodeGeneration", back_populates="project", cascade="all, delete-orphan")
+    code_reviews = relationship("CodeReview", back_populates="project", cascade="all, delete-orphan")
 
 
 class Decision(Base):
@@ -83,3 +86,45 @@ class FullStackStrategy(Base):
     timestamp = Column(DateTime, default=datetime.utcnow)
 
     project = relationship("Project", back_populates="full_stack_strategies")
+
+
+class CodeGeneration(Base):
+    __tablename__ = "code_generations"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    project_structure = Column(JSON)        # list of file/folder paths
+    setup_instructions = Column(Text)
+    next_steps = Column(JSON)
+    file_count = Column(Integer)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+
+    project = relationship("Project", back_populates="code_generations")
+
+
+class ImplementationPlan(Base):
+    __tablename__ = "implementation_plans"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    phases = Column(JSON)               # list of {name, goal, files}
+    total_files_estimate = Column(Integer)
+    setup_instructions = Column(Text)
+    next_steps = Column(JSON)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+
+    project = relationship("Project", back_populates="implementation_plans")
+
+
+class CodeReview(Base):
+    __tablename__ = "code_reviews"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    approved = Column(Boolean, default=False)
+    issues = Column(JSON)
+    suggestions = Column(JSON)
+    overall_score = Column(Integer)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+
+    project = relationship("Project", back_populates="code_reviews")

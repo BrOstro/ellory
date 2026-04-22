@@ -1,6 +1,7 @@
 from typing import TypedDict, List, Optional
 from datetime import datetime
 
+
 class ProjectState(TypedDict):
     idea: str
     refined_idea: Optional[str]
@@ -17,3 +18,9 @@ class ProjectState(TypedDict):
     revision_count: int
     tech_landscape: Optional[str]
     full_stack_strategy: Optional[dict]
+    implementation_plan: Optional[dict]
+    code_generation: Optional[dict]
+    consistency_issues: Optional[List[str]]
+    code_review: Optional[dict]
+    code_approved: Optional[bool]
+    code_revision_count: Optional[int]

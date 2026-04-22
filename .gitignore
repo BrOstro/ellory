@@ -45,3 +45,5 @@ __pycache__/
 
 # IDE
 .idea/
+
+generated_projects/

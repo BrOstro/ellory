@@ -7,6 +7,8 @@ import type {
   ArchitectureItem,
   CriticReviewItem,
   FullStackStrategyItem,
+  ImplementationPlanItem,
+  CodeReviewItem,
 } from "../../lib/types";
 
 type Props = { params: Promise<{ id: string }> };
@@ -53,9 +55,33 @@ export default async function ProjectPage({ params }: Props) {
             </svg>
             Projects
           </Link>
-          <span className="text-[10px] font-mono text-muted-foreground/40 hidden sm:block truncate max-w-[220px]">
-            {project.thread_id}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-mono text-muted-foreground/40 hidden sm:block truncate max-w-45">
+              {project.thread_id}
+            </span>
+            {project.code_file_count != null && (
+              <a
+                href={`/api/projects/${project.id}/code/download`}
+                className="flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded border border-border/60 text-muted-foreground/70 hover:text-foreground hover:border-border transition-colors"
+              >
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                {project.code_file_count} files
+              </a>
+            )}
+          </div>
         </nav>
 
         {/* Header */}
@@ -94,7 +120,7 @@ export default async function ProjectPage({ params }: Props) {
 
           <div className="relative">
             {project.timeline.length > 1 && (
-              <div className="absolute left-[11px] top-6 bottom-6 w-px bg-border/50" />
+              <div className="absolute left-2.75 top-6 bottom-6 w-px bg-border/50" />
             )}
 
             <div className="flex flex-col gap-10">
@@ -154,6 +180,26 @@ const TYPE_CONFIG = {
     highlightText: "text-emerald-200",
     tagClass:
       "border border-emerald-500/20 bg-emerald-500/5 text-emerald-300 text-[11px] font-mono",
+  },
+  implementation_plan: {
+    label: "Implementation Plan",
+    dotBg: "bg-cyan-500/10 border-cyan-500/25",
+    iconColor: "text-cyan-400",
+    subAccent: "text-cyan-400/55",
+    highlightBg: "border-l-cyan-500/40 bg-cyan-500/5",
+    highlightText: "text-cyan-200",
+    tagClass:
+      "border border-cyan-500/20 bg-cyan-500/5 text-cyan-300 text-[11px] font-mono",
+  },
+  code_review: {
+    label: "Code Review",
+    dotBg: "bg-rose-500/10 border-rose-500/25",
+    iconColor: "text-rose-400",
+    subAccent: "text-rose-400/55",
+    highlightBg: "border-l-rose-500/40 bg-rose-500/5",
+    highlightText: "text-rose-200",
+    tagClass:
+      "border border-rose-500/20 bg-rose-500/5 text-rose-300 text-[11px] font-mono",
   },
 } as const;
 
@@ -239,11 +285,55 @@ function StackIcon({ className }: { className?: string }) {
   );
 }
 
+function ListIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <line x1="3" y1="6" x2="3.01" y2="6" />
+      <line x1="3" y1="12" x2="3.01" y2="12" />
+      <line x1="3" y1="18" x2="3.01" y2="18" />
+    </svg>
+  );
+}
+
+function CodeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="16 18 22 12 16 6" />
+      <polyline points="8 6 2 12 8 18" />
+    </svg>
+  );
+}
+
 const TYPE_ICONS = {
   decision: ScaleIcon,
   architecture: LayersIcon,
   critic_review: StarIcon,
   full_stack_strategy: StackIcon,
+  implementation_plan: ListIcon,
+  code_review: CodeIcon,
 } as const;
 
 // ── Timeline entry ─────────────────────────────────────
@@ -262,7 +352,7 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
     <div className="flex gap-5">
       {/* Icon dot */}
       <div
-        className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center shrink-0 z-10 mt-0.5 ${config.dotBg}`}
+        className={`w-5.5 h-5.5 rounded-full border flex items-center justify-center shrink-0 z-10 mt-0.5 ${config.dotBg}`}
       >
         <Icon className={config.iconColor} />
       </div>
@@ -292,6 +382,12 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
         )}
         {item.type === "full_stack_strategy" && (
           <FullStackStrategyCard item={item} config={config} />
+        )}
+        {item.type === "implementation_plan" && (
+          <ImplementationPlanCard item={item} config={config} />
+        )}
+        {item.type === "code_review" && (
+          <CodeReviewCard item={item} config={config} />
         )}
       </div>
     </div>
@@ -496,6 +592,142 @@ function FullStackStrategyCard({
               <li key={i} className="flex gap-2.5 text-sm text-muted-foreground/85 leading-relaxed">
                 <span className="text-red-400/50 shrink-0 mt-px text-[11px] font-mono">−</span>
                 {d}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Implementation Plan ────────────────────────────────
+
+function ImplementationPlanCard({
+  item,
+  config,
+}: {
+  item: ImplementationPlanItem;
+  config: TypeConfig;
+}) {
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        {item.total_files_estimate != null && (
+          <span className="text-sm text-muted-foreground/70">
+            <span className="text-2xl font-bold font-mono tracking-tighter text-foreground leading-none">
+              {item.total_files_estimate}
+            </span>{" "}
+            files estimated
+          </span>
+        )}
+      </div>
+
+      {item.phases && item.phases.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <SectionLabel>Phases</SectionLabel>
+          {item.phases.map((phase, i) => (
+            <div
+              key={i}
+              className={`rounded-md border-l-2 px-4 py-3 ${config.highlightBg}`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className={`text-[11px] font-mono font-semibold ${config.highlightText}`}>
+                  {i + 1}. {phase.name}
+                </span>
+                <span className="text-[10px] font-mono text-muted-foreground/50 shrink-0">
+                  {phase.file_count} {phase.file_count === 1 ? "file" : "files"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground/75 leading-relaxed">
+                {phase.goal}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {item.setup_instructions && (
+        <div className="border-t border-border/40 pt-5">
+          <SectionLabel>Setup</SectionLabel>
+          <p className="text-sm text-muted-foreground/90 leading-relaxed">
+            {item.setup_instructions}
+          </p>
+        </div>
+      )}
+
+      {item.next_steps && item.next_steps.length > 0 && (
+        <div className="border-t border-border/40 pt-5">
+          <SectionLabel>Next steps</SectionLabel>
+          <ul className="flex flex-col gap-2">
+            {item.next_steps.map((step, i) => (
+              <li key={i} className="flex gap-2.5 text-sm text-muted-foreground/85 leading-relaxed">
+                <span className={`shrink-0 mt-px text-[11px] font-mono ${config.subAccent}`}>
+                  {i + 1}.
+                </span>
+                {step}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Code Review ────────────────────────────────────────
+
+function CodeReviewCard({
+  item,
+  config,
+}: {
+  item: CodeReviewItem;
+  config: TypeConfig;
+}) {
+  const approved = item.approved;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <div className="flex items-baseline gap-0.5">
+          <span className="text-3xl font-bold font-mono tracking-tighter leading-none">
+            {item.overall_score ?? "–"}
+          </span>
+          <span className="text-sm text-muted-foreground/50 font-mono">/10</span>
+        </div>
+        <span
+          className={`text-[11px] font-mono px-2 py-0.5 rounded border ${
+            approved
+              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+              : "border-red-500/20 bg-red-500/10 text-red-400"
+          }`}
+        >
+          {approved ? "✓ Approved" : "✕ Rejected"}
+        </span>
+      </div>
+
+      {item.issues && item.issues.length > 0 && (
+        <div>
+          <SectionLabel>Issues</SectionLabel>
+          <ul className="flex flex-col gap-2.5">
+            {item.issues.map((issue, i) => (
+              <li key={i} className="flex gap-2.5 text-sm text-muted-foreground/85 leading-relaxed">
+                <span className="text-red-400/50 shrink-0 mt-px text-[11px] font-mono">✗</span>
+                {issue}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {item.suggestions && item.suggestions.length > 0 && (
+        <div className={item.issues && item.issues.length > 0 ? "border-t border-border/40 pt-5" : ""}>
+          <SectionLabel>Suggestions</SectionLabel>
+          <ul className="flex flex-col gap-2.5">
+            {item.suggestions.map((s, i) => (
+              <li key={i} className="flex gap-2.5 text-sm text-muted-foreground/85 leading-relaxed">
+                <span className={`shrink-0 mt-px text-[11px] font-mono ${config.subAccent}`}>→</span>
+                {s}
               </li>
             ))}
           </ul>

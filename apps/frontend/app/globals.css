@@ -33,7 +33,13 @@ a {
   }
 }
 
+@keyframes shimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
 @theme inline {
+  --animate-shimmer: shimmer 2s ease-in-out infinite;
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
